@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F1115">
+<title>Ravy floating script</title>
+<style>
+:root{--bg:#0F1115;--card:#181B21;--card2:#262B34;--text:#F4F1EA;--muted:#A7A9B0;--dim:#8B8F98;--accent:#F2B84B;--ink:#1A1304}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 32px);display:flex;flex-direction:column;gap:16px}
+a.back{color:var(--muted);text-decoration:none;font-size:15px;min-height:44px;display:flex;align-items:center}
+h1{margin:0;font-size:28px;letter-spacing:-.02em}
+p{margin:0;line-height:22px;color:var(--muted);font-size:15px}
+ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;color:var(--text);font-size:15px;line-height:22px}
+.card{background:var(--card);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+label{font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+select,textarea,input[type=number]{width:100%;border:0;border-radius:12px;background:var(--card2);color:var(--text);font:inherit;font-size:16px;padding:12px}
+textarea{min-height:110px;resize:vertical}
+button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:56px;font-weight:700;font-size:16px;padding:0 16px}
+.main{background:var(--accent);color:var(--ink)}
+.alt{background:var(--card2);color:var(--text)}
+button:disabled{opacity:.45}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+#bar{height:10px;border-radius:5px;background:var(--card2);overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--accent)}
+#msg{min-height:22px;font-size:15px;line-height:22px;color:var(--text)}
+video{width:100%;border-radius:14px;background:#000}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">&larr; Back to Ravy</a>
+  <h1>Floating script</h1>
+  <p>This test records with your real Camera app, so you keep full native quality. The script floats over the Camera app, like a small video window.</p>
+
+  <ol>
+    <li>Pick a script and tap <b>Make the floating video</b>. Keep this screen open until it finishes.</li>
+    <li>Tap <b>Float it</b>. A small window appears. Drag it right under your camera lens.</li>
+    <li>Go to your Camera app, choose Video, and press record.</li>
+    <li>Tap play on the floating window. You get a 5 second countdown before the script moves.</li>
+  </ol>
+
+  <div class="card">
+    <label for="pick">Script</label>
+    <select id="pick"></select>
+    <textarea id="txt" placeholder="Or paste a script here"></textarea>
+    <label for="wpm">Your pace <span>words a minute</span></label>
+    <input id="wpm" type="number" min="60" max="240" step="5" inputmode="numeric">
+  </div>
+
+  <button class="main" id="make" type="button">Make the floating video</button>
+  <div id="bar" hidden><i></i></div>
+  <div id="msg" role="status"></div>
+
+  <video id="v" muted playsinline webkit-playsinline controls hidden></video>
+  <button class="main" id="float" type="button" hidden>Float it</button>
+  <button class="alt" id="live" type="button">Quick live test (no waiting)</button>
+  <p>The quick test floats a live script straight away. It may freeze when you leave this page, so it is only for a fast check.</p>
+</main>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const W = 800, H = 256, LH = 64, LEAD = 5, TAIL = 2;
+const FONT = '700 52px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif';
+const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+const v = $('#v');
+let lines = [], words = 1, pxPerSec = 1, maxPos = 0, scrollDur = 0, cancelled = false;
+
+function load(k, d){ try{ const x = localStorage.getItem(k); return x ? JSON.parse(x) : d; }catch(e){ return d; } }
+const saved = load('ravi.scripts', []);
+const settings = load('ravi.settings', {wpm:130});
+$('#wpm').value = settings.wpm || 130;
+
+const pick = $('#pick');
+pick.append(new Option(saved.length ? 'Choose a saved script' : 'No saved scripts yet', ''));
+saved.slice().sort((a,b) => (b.updated||0)-(a.updated||0)).forEach(s => {
+  pick.append(new Option(s.title || (s.text.trim().split('\n')[0] || 'Untitled').slice(0,50), s.id));
+});
+pick.onchange = () => { const s = saved.find(x => x.id === pick.value); if(s) $('#txt').value = s.text; };
+
+function msg(t){ $('#msg').textContent = t; }
+
+function roundRect(x, y, w, h, r){
+  ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath();
+}
+function prep(text, wpm){
+  ctx.font = FONT; lines = [];
+  text.replace(/\r/g, '').split('\n').forEach(par => {
+    if(!par.trim()){ lines.push(''); return; }
+    let cur = '';
+    par.split(/\s+/).filter(Boolean).forEach(w => {
+      const t = cur ? cur + ' ' + w : w;
+      if(ctx.measureText(t).width > W - 80 && cur){ lines.push(cur); cur = w; } else cur = t;
+    });
+    lines.push(cur);
+  });
+  words = Math.max(1, (text.match(/\S+/g) || []).length);
+  const totalH = lines.length * LH;
+  pxPerSec = (totalH / words) * wpm / 60;
+  maxPos = Math.max(0, totalH - LH);
+  scrollDur = maxPos / pxPerSec;
+}
+function draw(t){
+  const lead = Math.max(0, LEAD - t), s = Math.max(0, t - LEAD);
+  const pos = Math.min(maxPos, s * pxPerSec);
+  ctx.fillStyle = '#0F1115'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#262B34'; roundRect(16, LH, W - 32, LH, 14); ctx.fill();
+  ctx.font = FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#F4F1EA';
+  lines.forEach((l, i) => { const y = LH + i * LH - pos; if(y < -LH || y > H) return; ctx.fillText(l, 40, y + LH / 2); });
+  if(lead > 0){
+    ctx.fillStyle = '#F2B84B'; ctx.textAlign = 'right'; ctx.font = '700 44px -apple-system,system-ui,sans-serif';
+    ctx.fillText(String(Math.ceil(lead)), W - 28, LH / 2); ctx.textAlign = 'left';
+  }
+}
+function readInput(){
+  const text = $('#txt').value;
+  if(!text.trim()){ msg('Paste or pick a script first.'); return null; }
+  const wpm = Math.min(240, Math.max(60, +$('#wpm').value || 130));
+  prep(text, wpm); return true;
+}
+function pickMime(){
+  if(!window.MediaRecorder) return '';
+  return ['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']
+    .find(t => { try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } }) || '';
+}
+
+/* Pre-rendered video: plays on its own, even when this page is in the background. */
+function renderVideo(onProgress){
+  return new Promise((resolve, reject) => {
+    if(!cv.captureStream || !window.MediaRecorder){ reject(new Error('This browser cannot make the video.')); return; }
+    const total = LEAD + scrollDur + TAIL, mime = pickMime();
+    const rec = new MediaRecorder(cv.captureStream(30), Object.assign({videoBitsPerSecond:4000000}, mime ? {mimeType:mime} : {}));
+    const chunks = []; let tm;
+    rec.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => { clearInterval(tm); if(cancelled) reject(new Error('Cancelled')); else resolve(new Blob(chunks, {type: rec.mimeType || mime || 'video/webm'})); };
+    const t0 = performance.now(); draw(0); rec.start(500);
+    tm = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      draw(Math.min(t, total)); onProgress(Math.min(1, t / total), total);
+      if(t >= total || cancelled){ clearInterval(tm); try{ rec.stop(); }catch(e){} }
+    }, 33);
+  });
+}
+
+let armed = false, url = null;
+$('#make').onclick = async () => {
+  if(!readInput()) return;
+  $('#make').disabled = true; $('#live').disabled = true; $('#float').hidden = true; v.hidden = true; $('#bar').hidden = false; cancelled = false;
+  msg('Making the video. Keep this screen open.');
+  try{
+    const blob = await renderVideo((p, total) => {
+      $('#bar i').style.width = (p * 100) + '%';
+      msg(`Making the video. Keep this screen open. ${Math.max(0, Math.ceil(total * (1 - p)))} s left.`);
+    });
+    if(url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(blob);
+    v.srcObject = null; v.src = url; v.hidden = false; v.load();
+    $('#float').hidden = false; $('#bar').hidden = true;
+    msg('Ready. Tap Float it.');
+  }catch(e){ $('#bar').hidden = true; msg('Could not make the video: ' + e.message); }
+  $('#make').disabled = false; $('#live').disabled = false;
+};
+
+/* Live version: the script is drawn as it plays. Play and pause come from the floating window. */
+let live = null;
+$('#live').onclick = async () => {
+  if(!readInput()) return;
+  if(!cv.captureStream){ msg('This browser cannot do the live test.'); return; }
+  if(live) clearInterval(live.tm);
+  live = {t: 0, playing: false, last: performance.now()};
+  v.src = ''; v.srcObject = cv.captureStream(30); v.hidden = false; $('#float').hidden = false;
+  draw(0);
+  live.tm = setInterval(() => {
+    const now = performance.now(), dt = (now - live.last) / 1000; live.last = now;
+    if(live.playing && !armed) live.t += dt;
+    draw(live.t);
+  }, 33);
+  v.onplay = () => { if(live) live.playing = true; };
+  v.onpause = () => { if(live) live.playing = false; };
+  msg('Live test ready. Tap Float it.');
+};
+
+/* Float it */
+function inPip(){ return document.pictureInPictureElement === v || v.webkitPresentationMode === 'picture-in-picture'; }
+function onEntered(){
+  if(!armed) return;
+  armed = false; v.pause(); try{ v.currentTime = 0; }catch(e){} if(live) live.t = 0;
+  msg('Floating. Drag the window under your lens, open your Camera app, press record, then tap play on the window.');
+}
+v.addEventListener('enterpictureinpicture', onEntered);
+v.addEventListener('webkitpresentationmodechanged', () => { if(v.webkitPresentationMode === 'picture-in-picture') onEntered(); });
+v.addEventListener('leavepictureinpicture', () => msg('The floating window closed. Tap Float it to bring it back.'));
+
+$('#float').onclick = async () => {
+  armed = true;
+  try{
+    await v.play().catch(() => {});
+    if(v.requestPictureInPicture && document.pictureInPictureEnabled){ await v.requestPictureInPicture(); }
+    else if(v.webkitSetPresentationMode){ v.webkitSetPresentationMode('picture-in-picture'); }
+    else { armed = false; v.pause(); msg('This browser cannot float a video.'); }
+  }catch(e){ armed = false; v.pause(); msg('Could not float it: ' + (e && e.name ? e.name : e)); }
+};
+
+window.__pip = {cv, prep, draw, renderVideo, get lines(){ return lines; }, get scrollDur(){ return scrollDur; }};
+})();
+</script>
+</body>
+</html>
