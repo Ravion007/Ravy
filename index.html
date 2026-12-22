@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ravy">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Ravy</title>
+<style>
+:root{--bg:#0F1115;--card:#181B21;--card2:#262B34;--text:#F4F1EA;--muted:#A7A9B0;--dim:#8B8F98;--accent:#F2B84B;--ink:#1A1304;--rec:#E5484D;--fs:30px}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+[hidden]{display:none!important}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.screen.on{display:flex}
+.row{display:flex;align-items:center}
+.icon-btn{width:44px;height:44px;border-radius:22px;border:0;background:var(--card);display:flex;align-items:center;justify-content:center;flex:none}
+.icon-btn svg{width:22px;height:22px}
+h1,.brand{font-weight:800;letter-spacing:-.02em}
+
+/* home */
+#home .top{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 8px;height:72px}
+.brand{font-size:28px}
+.home-body{flex:1;overflow-y:auto;padding:12px 24px 28px;display:flex;flex-direction:column;gap:22px;max-width:560px;width:100%;margin:0 auto}
+.preview{border-radius:24px;background:var(--card);padding:18px 24px;display:flex;flex-direction:column;gap:14px}
+.lens{width:16px;height:16px;border-radius:8px;background:#05060A;border:2px solid #3A3F4A;align-self:center}
+.pl{padding:6px 12px;font-size:20px;line-height:28px;font-weight:500;color:var(--dim)}
+.pl.on{background:var(--card2);color:var(--text);border-radius:12px}
+.pcap{font-size:13px;line-height:18px;color:var(--dim);text-align:center}
+.hero h1{margin:0 0 10px;font-size:32px;line-height:35px}
+.hero p{margin:0;font-size:16px;line-height:24px;color:var(--muted)}
+.cta{height:60px;border:0;border-radius:18px;background:var(--accent);color:var(--ink);font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+.cta svg{width:20px;height:20px}
+.pace{align-self:flex-start;height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--card);font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px}
+.pace svg{width:18px;height:18px}
+.sec{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:6px 0 -8px;font-weight:600}
+.empty{margin:0;font-size:13px;line-height:18px;color:var(--dim);text-align:center}
+#saved{display:flex;flex-direction:column;gap:8px}
+.item{width:100%;text-align:left;border:0;background:var(--card);border-radius:16px;padding:14px 16px;min-height:60px;display:flex;flex-direction:column;gap:2px}
+.it{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.im{font-size:13px;color:var(--dim)}
+
+/* editor */
+#editor .top{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:68px}
+#title{flex:1;min-width:0;height:44px;border:0;border-radius:12px;background:var(--card);color:var(--text);font:inherit;font-size:16px;font-weight:600;padding:0 14px}
+#text{flex:1;margin:0 16px;border:0;border-radius:18px;background:var(--card);color:var(--text);font:inherit;font-size:18px;line-height:1.5;padding:16px;resize:none;min-height:0}
+::placeholder{color:var(--dim)}
+.efoot{padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.info{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:var(--muted);min-height:44px;gap:8px}
+.chip{height:44px;padding:0 14px;border:0;border-radius:22px;background:var(--card);font-size:14px;font-weight:500}
+.chip.danger{color:#FF8A8D}
+
+/* prompter */
+#prompter{background:#000;padding:0}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);background:#000}
+#scriptbox{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 6px);height:calc(var(--fs)*1.45*4);border-radius:18px;background:rgba(10,12,16,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;z-index:2}
+#viewport{position:absolute;inset:0;overflow:hidden}
+#viewport.mirror{transform:scaleX(-1)}
+#band{position:absolute;left:6px;right:6px;top:calc(var(--fs)*1.45);height:calc(var(--fs)*1.45);background:rgba(255,255,255,.09);border-radius:10px;pointer-events:none}
+#scroller{position:absolute;left:0;right:0;top:0;padding:calc(var(--fs)*1.45) 16px 0;will-change:transform}
+#st{margin:0;font-size:var(--fs);line-height:1.45;font-weight:600;white-space:pre-wrap;overflow-wrap:break-word;color:var(--text)}
+#pausedTag{position:absolute;right:10px;top:8px;background:var(--accent);color:var(--ink);font-size:12px;font-weight:700;border-radius:10px;padding:3px 8px;z-index:3}
+#count{position:absolute;left:0;right:0;top:46%;text-align:center;font-size:140px;font-weight:800;color:#fff;text-shadow:0 2px 20px rgba(0,0,0,.6);z-index:4;pointer-events:none}
+#camMsg{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 40px + var(--fs)*5.8);background:var(--card);border-radius:18px;padding:16px;z-index:5;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:22px}
+#camMsg .btns{display:flex;gap:8px;flex-wrap:wrap}
+#controls{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom) + 14px);background:rgba(10,12,16,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:24px 24px 0 0;display:flex;flex-direction:column;gap:12px;z-index:3}
+.crow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cbtn{min-width:56px;height:56px;border-radius:28px;border:0;background:var(--card2);display:flex;align-items:center;justify-content:center;flex:none;padding:0 14px;font-size:15px;font-weight:600;gap:6px}
+.cbtn svg{width:24px;height:24px}
+.cbtn:disabled{opacity:.4}
+.cbtn.sm{height:44px;min-width:44px;border-radius:22px;font-size:14px}
+#rec{width:76px;height:76px;border-radius:38px;border:4px solid #fff;background:transparent;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+#rec i{width:56px;height:56px;border-radius:28px;background:var(--rec);display:block;transition:all .15s}
+#rec.live i{width:28px;height:28px;border-radius:8px}
+#rec.practice i{background:var(--accent)}
+#wpm{font-size:15px;font-weight:600;text-align:center;flex:1;min-width:0}
+#wpm small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+#status{font-size:14px;font-weight:600;padding:0 12px;height:44px;display:flex;align-items:center;border-radius:22px;background:var(--card2);min-width:84px;justify-content:center;gap:8px;font-variant-numeric:tabular-nums}
+#status .dot{width:10px;height:10px;border-radius:5px;background:var(--rec)}
+
+/* review */
+#review{padding-left:16px;padding-right:16px;gap:14px}
+#review .top{padding-top:14px;font-size:20px;font-weight:700}
+#rv{flex:1;min-height:0;width:100%;border-radius:18px;background:#000;object-fit:contain}
+.rnote{font-size:13px;line-height:18px;color:var(--muted)}
+.rbtns{display:flex;flex-direction:column;gap:10px;padding-bottom:16px}
+.rbtns .cta{height:56px}
+.ghost{height:52px;border:0;border-radius:16px;background:var(--card);font-weight:600;font-size:16px}
+
+/* sheet */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.panel{width:100%;max-width:560px;background:var(--card);border-radius:24px 24px 0 0;padding:20px 20px calc(env(safe-area-inset-bottom) + 20px);display:flex;flex-direction:column;gap:18px;max-height:90vh;overflow-y:auto}
+.panel h2{margin:0;font-size:20px}
+.field{display:flex;flex-direction:column;gap:8px}
+.field label,.field .lbl{font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.field output{color:var(--accent);font-variant-numeric:tabular-nums}
+.field .hint{font-size:13px;color:var(--dim);line-height:18px}
+input[type=range]{width:100%;height:36px;accent-color:var(--accent)}
+select{height:44px;border-radius:12px;border:0;background:var(--card2);color:var(--text);font:inherit;padding:0 12px}
+.tog{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+.tog span{font-size:15px;font-weight:600}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:16px;background:#3A3F4A;position:relative;flex:none;margin:0}
+input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:13px;background:#fff;transition:left .15s}
+input[type=checkbox]:checked{background:var(--accent)}
+input[type=checkbox]:checked::after{left:23px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 130px);background:#F4F1EA;color:#111;border-radius:20px;padding:10px 16px;font-size:14px;font-weight:600;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section class="screen on" id="home">
+  <div class="top">
+    <span class="brand">Ravy</span>
+    <button class="icon-btn" id="openSettings" type="button" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </button>
+  </div>
+  <div class="home-body">
+    <div class="preview" aria-hidden="true">
+      <div class="lens"></div>
+      <div>
+        <div class="pl">Today I want to show you</div>
+        <div class="pl on">three things that changed my workflow.</div>
+        <div class="pl">First, and this is the big one,</div>
+      </div>
+      <div class="pcap">The script sits right under your lens</div>
+    </div>
+    <div class="hero">
+      <h1>Your script, right under the lens.</h1>
+      <p>Paste it in, set your pace, and Ravy scrolls at your speed while you record.</p>
+    </div>
+    <button class="cta" id="newScript" type="button">Paste your script to start
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+    <button class="pace" id="paceBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span id="paceLabel">Your pace: 130 words a minute</span>
+    </button>
+    <div class="sec" id="savedHead" hidden>Saved scripts</div>
+    <div id="saved"></div>
+    <p class="empty" id="emptySaved">Your saved scripts will show up here.</p>
+  </div>
+</section>
+
+<!-- EDITOR -->
+<section class="screen" id="editor">
+  <div class="top">
+    <button class="icon-btn" id="eBack" type="button" aria-label="Back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <input id="title" type="text" placeholder="Title (optional)" aria-label="Script title" maxlength="80">
+  </div>
+  <textarea id="text" placeholder="Paste or type your script here" aria-label="Script text"></textarea>
+  <div class="efoot">
+    <div class="info">
+      <span id="info">0 words</span>
+      <span class="row" style="gap:8px">
+        <button class="chip" id="pasteBtn" type="button">Paste</button>
+        <button class="chip danger" id="delBtn" type="button" hidden>Delete</button>
+      </span>
+    </div>
+    <button class="cta" id="eStart" type="button">Save and start
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+</section>
+
+<!-- PROMPTER -->
+<section class="screen" id="prompter">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="scriptbox" aria-label="Script. Tap to pause or resume. Drag to move.">
+    <div id="viewport">
+      <div id="band"></div>
+      <div id="scroller"><div id="st"></div></div>
+    </div>
+    <div id="pausedTag" hidden>Paused</div>
+  </div>
+  <div id="count" aria-live="assertive"></div>
+  <div id="camMsg" hidden>
+    <div id="camText"></div>
+    <div class="btns">
+      <button class="chip" id="camRetry" type="button">Try again</button>
+      <button class="chip" id="camSkip" type="button">Use script only</button>
+    </div>
+  </div>
+  <div id="controls">
+    <div class="crow">
+      <button class="cbtn sm" id="pClose" type="button" aria-label="Close prompter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <button class="cbtn sm" id="fsDown" type="button" aria-label="Smaller text">A&minus;</button>
+      <button class="cbtn sm" id="fsUp" type="button" aria-label="Bigger text">A+</button>
+      <div id="status" role="status"><span class="dot" hidden></span><span id="statusText">Ready</span></div>
+    </div>
+    <div class="crow">
+      <button class="cbtn" id="slower" type="button" aria-label="Slower">&minus;5</button>
+      <div id="wpm"><span id="wpmNum">130</span> wpm<small>pace</small></div>
+      <button class="cbtn" id="faster" type="button" aria-label="Faster">+5</button>
+    </div>
+    <div class="crow">
+      <button class="cbtn" id="back2" type="button" aria-label="Back two lines">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg>2 lines
+      </button>
+      <button id="rec" type="button" aria-label="Start recording"><i></i></button>
+      <button class="cbtn" id="pauseBtn" type="button" aria-label="Pause" disabled>
+        <svg id="icPause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        <svg id="icPlay" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M8 5v14l11-7z"/></svg>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- REVIEW -->
+<section class="screen" id="review">
+  <div class="top">Your recording</div>
+  <video id="rv" controls playsinline></video>
+  <div class="rnote" id="rnote"></div>
+  <div class="rbtns">
+    <button class="cta" id="saveVid" type="button">Save or share video</button>
+    <button class="ghost" id="again" type="button">Record again</button>
+    <button class="ghost" id="rDone" type="button">Done</button>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-label="Settings">
+    <h2>Settings</h2>
+    <div class="field">
+      <label for="sWpm">Your pace <output id="oWpm"></output></label>
+      <input id="sWpm" type="range" min="60" max="240" step="5">
+      <div class="hint">Words a minute. Count a sentence you read aloud to find yours. Most people land between 110 and 160.</div>
+    </div>
+    <div class="field">
+      <label for="sSize">Text size <output id="oSize"></output></label>
+      <input id="sSize" type="range" min="20" max="48" step="1">
+    </div>
+    <div class="field">
+      <label for="sCount">Countdown before it starts</label>
+      <select id="sCount"><option value="0">None</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select>
+    </div>
+    <div class="tog"><span>Record video</span><input id="sRec" type="checkbox" role="switch"></div>
+    <div class="tog"><span>Mirror the text</span><input id="sMirror" type="checkbox" role="switch"></div>
+    <button class="cta" id="sDone" type="button">Done</button>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const DEFAULTS = {wpm:130, size:30, countdown:3, mirror:false, record:true};
+const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function load(k,d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+let settings = Object.assign({}, DEFAULTS, load('ravi.settings', {}));
+let scripts = load('ravi.scripts', []);
+if(!Array.isArray(scripts)) scripts = [];
+let current = {id:null, title:'', text:''};
+
+const words = t => (t.trim().match(/\S+/g) || []).length;
+function dur(w){
+  const s = Math.round(w / settings.wpm * 60);
+  const m = Math.floor(s/60), r = s % 60;
+  return m ? `${m} min ${r} s` : `${r} s`;
+}
+function firstLine(t){ return (t.trim().split('\n')[0] || 'Untitled').slice(0,60); }
+
+let toastTimer;
+function toast(msg){
+  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1800);
+}
+function show(id){ $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+
+/* ---------- home ---------- */
+function renderHome(){
+  $('#paceLabel').textContent = `Your pace: ${settings.wpm} words a minute`;
+  const list = $('#saved'); list.textContent = '';
+  const has = scripts.length > 0;
+  $('#emptySaved').hidden = has; $('#savedHead').hidden = !has;
+  scripts.slice().sort((a,b) => (b.updated||0) - (a.updated||0)).forEach(s => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'item';
+    const t = document.createElement('span'); t.className = 'it'; t.textContent = s.title || firstLine(s.text);
+    const m = document.createElement('span'); m.className = 'im';
+    const w = words(s.text); m.textContent = `${w} words · about ${dur(w)}`;
+    b.append(t, m); b.onclick = () => openEditor(s); list.append(b);
+  });
+}
+
+/* ---------- editor ---------- */
+function openEditor(s){
+  current = s ? Object.assign({}, s) : {id:null, title:'', text:''};
+  $('#title').value = current.title; $('#text').value = current.text;
+  $('#delBtn').hidden = !current.id;
+  updateInfo(); show('editor');
+  if(!s) setTimeout(() => $('#text').focus(), 60);
+}
+function updateInfo(){
+  const w = words($('#text').value);
+  $('#info').textContent = w ? `${w} words · about ${dur(w)} at ${settings.wpm} wpm` : '0 words';
+}
+function commit(){
+  const text = $('#text').value;
+  if(!text.trim()) return null;
+  if(!current.id) current.id = String(Date.now());
+  current.title = $('#title').value.trim(); current.text = text; current.updated = Date.now();
+  const i = scripts.findIndex(x => x.id === current.id);
+  if(i >= 0) scripts[i] = current; else scripts.push(current);
+  save('ravi.scripts', scripts);
+  return current;
+}
+$('#newScript').onclick = () => openEditor(null);
+$('#text').addEventListener('input', updateInfo);
+$('#eBack').onclick = () => { commit(); renderHome(); show('home'); };
+$('#eStart').onclick = () => { const s = commit(); if(!s){ toast('Paste your script first'); return; } openPrompter(s); };
+$('#delBtn').onclick = () => {
+  if(!confirm('Delete this script?')) return;
+  scripts = scripts.filter(x => x.id !== current.id); save('ravi.scripts', scripts);
+  renderHome(); show('home');
+};
+$('#pasteBtn').onclick = async () => {
+  try{
+    const t = await navigator.clipboard.readText();
+    if(!t){ toast('Clipboard is empty'); return; }
+    const ta = $('#text'); ta.value = ta.value ? ta.value + '\n\n' + t : t; updateInfo();
+  }catch(e){ toast('Press and hold in the box, then tap Paste'); }
+};
+
+/* ---------- settings ---------- */
+function syncSettingsUI(){
+  $('#sWpm').value = settings.wpm; $('#oWpm').textContent = settings.wpm + ' wpm';
+  $('#sSize').value = settings.size; $('#oSize').textContent = settings.size + ' px';
+  $('#sCount').value = String(settings.countdown);
+  $('#sRec').checked = settings.record; $('#sMirror').checked = settings.mirror;
+}
+function openSheet(){ syncSettingsUI(); $('#sheet').hidden = false; $('#sDone').focus(); }
+function closeSheet(){ $('#sheet').hidden = true; renderHome(); }
+$('#openSettings').onclick = openSheet; $('#paceBtn').onclick = openSheet; $('#sDone').onclick = closeSheet;
+$('#sheet').addEventListener('click', e => { if(e.target.id === 'sheet') closeSheet(); });
+$('#sWpm').oninput = e => { settings.wpm = +e.target.value; $('#oWpm').textContent = settings.wpm + ' wpm'; save('ravi.settings', settings); };
+$('#sSize').oninput = e => { settings.size = +e.target.value; $('#oSize').textContent = settings.size + ' px'; save('ravi.settings', settings); };
+$('#sCount').onchange = e => { settings.countdown = +e.target.value; save('ravi.settings', settings); };
+$('#sRec').onchange = e => { settings.record = e.target.checked; save('ravi.settings', settings); };
+$('#sMirror').onchange = e => { settings.mirror = e.target.checked; save('ravi.settings', settings); };
+
+/* ---------- prompter ---------- */
+const cam = $('#cam'), st = $('#st'), scroller = $('#scroller'), box = $('#scriptbox');
+const P = {stream:null, rec:null, chunks:[], state:'idle', paused:false, pos:0, maxPos:0, lh:0, pxPerWord:0, raf:0, last:0, t0:0, wake:null, camOk:false, noCam:false, willRecord:false, mime:'', token:0};
+
+function applySize(){
+  document.documentElement.style.setProperty('--fs', settings.size + 'px');
+  $('#viewport').classList.toggle('mirror', settings.mirror);
+}
+function measure(keepRatio){
+  const ratio = P.maxPos > 0 ? P.pos / P.maxPos : 0;
+  P.lh = settings.size * 1.45;
+  const h = st.offsetHeight, w = Math.max(1, words(st.textContent));
+  P.pxPerWord = h / w;
+  P.maxPos = Math.max(0, h - P.lh);
+  P.pos = keepRatio ? ratio * P.maxPos : 0;
+  applyPos();
+}
+function applyPos(){ scroller.style.transform = `translate3d(0,${-P.pos}px,0)`; }
+function pickMime(){
+  if(!window.MediaRecorder) return '';
+  const c = ['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  return c.find(t => { try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } }) || '';
+}
+function setState(s){
+  P.state = s;
+  const rec = $('#rec'), live = s === 'running' || s === 'countdown';
+  rec.classList.toggle('live', live);
+  rec.classList.toggle('practice', !P.willRecord && live);
+  rec.setAttribute('aria-label', live ? 'Stop' : 'Start recording');
+  $('#pauseBtn').disabled = s !== 'running';
+  updateStatus(0);
+}
+function updateStatus(now){
+  const dot = $('#status .dot'), txt = $('#statusText');
+  if(P.state === 'idle'){ dot.hidden = true; txt.textContent = P.camOk || P.noCam ? 'Ready' : 'No camera'; }
+  else if(P.state === 'countdown'){ dot.hidden = true; txt.textContent = 'Get ready'; }
+  else {
+    const sec = Math.floor((now - P.t0) / 1000), m = Math.floor(sec/60), s = sec % 60;
+    const t = `${m}:${String(s).padStart(2,'0')}`;
+    dot.hidden = !P.willRecord || P.paused; dot.style.background = '#E5484D';
+    txt.textContent = (P.willRecord ? '' : 'Practice ') + t;
+  }
+}
+function showPaused(){ $('#pausedTag').hidden = !(P.state === 'running' && P.paused); $('#icPause').hidden = P.paused; $('#icPlay').hidden = !P.paused; $('#pauseBtn').setAttribute('aria-label', P.paused ? 'Resume' : 'Pause'); }
+
+async function openPrompter(s){
+  current = s; P.noCam = false;
+  st.textContent = s.text; applySize();
+  show('prompter'); setState('idle'); showPaused(); $('#wpmNum').textContent = settings.wpm;
+  requestAnimationFrame(() => measure(false));
+  await startCamera();
+  updateStatus(0);
+}
+function camFail(text){
+  P.camOk = false; $('#camText').textContent = text; $('#camMsg').hidden = false; updateStatus(0);
+}
+async function startCamera(){
+  stopCamera(); $('#camMsg').hidden = true; P.camOk = false;
+  const token = ++P.token;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    camFail('The camera needs a secure web address (https). Open Ravy from its https link, or use script only.'); return;
+  }
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1080}, height:{ideal:1920}}, audio: settings.record});
+    if(token !== P.token){ stream.getTracks().forEach(t => t.stop()); return; }
+    P.stream = stream; cam.srcObject = stream; P.camOk = true;
+    try{ await cam.play(); }catch(e){}
+  }catch(e){
+    const n = e && e.name;
+    if(n === 'NotAllowedError' || n === 'SecurityError') camFail('Camera or microphone access is blocked. Allow both for this site in your browser settings, then tap Try again.');
+    else if(n === 'NotFoundError' || n === 'OverconstrainedError') camFail('No camera was found on this device.');
+    else if(n === 'NotReadableError') camFail('Another app is using the camera. Close it, then tap Try again.');
+    else camFail('Could not start the camera' + (e && e.message ? ': ' + e.message : '.'));
+  }
+}
+function stopCamera(){
+  P.token++;
+  if(P.stream){ P.stream.getTracks().forEach(t => t.stop()); P.stream = null; }
+  cam.srcObject = null;
+}
+$('#camRetry').onclick = startCamera;
+$('#camSkip').onclick = () => { P.noCam = true; $('#camMsg').hidden = true; updateStatus(0); };
+
+async function requestWake(){ try{ if(navigator.wakeLock) P.wake = await navigator.wakeLock.request('screen'); }catch(e){} }
+function releaseWake(){ try{ if(P.wake){ P.wake.release(); P.wake = null; } }catch(e){} }
+
+function showCount(n){ $('#count').textContent = n || ''; }
+async function begin(){
+  if(P.state !== 'idle') return;
+  if(!P.camOk && !P.noCam){ $('#camMsg').hidden = false; if(!$('#camText').textContent) camFail('The camera is not ready yet.'); return; }
+  P.willRecord = settings.record && P.camOk && !!window.MediaRecorder;
+  if(settings.record && !P.willRecord) toast('Recording is not available here. Practice mode.');
+  measure(false); P.paused = false; setState('countdown'); showPaused();
+  for(let n = settings.countdown; n > 0; n--){
+    showCount(n); await sleep(1000);
+    if(P.state !== 'countdown'){ showCount(0); return; }
+  }
+  showCount(0);
+  if(P.willRecord) startRecorder();
+  P.t0 = performance.now(); P.last = P.t0; setState('running'); showPaused();
+  P.raf = requestAnimationFrame(tick); requestWake();
+}
+function startRecorder(){
+  P.chunks = []; P.mime = pickMime();
+  try{ P.rec = new MediaRecorder(P.stream, P.mime ? {mimeType:P.mime} : undefined); }
+  catch(e){ P.rec = null; P.willRecord = false; toast('Could not start recording. Practice mode.'); return; }
+  P.rec.ondataavailable = e => { if(e.data && e.data.size) P.chunks.push(e.data); };
+  const rec = P.rec;
+  rec.onstop = () => onRecStop(rec);
+  rec.start(1000);
+}
+function tick(now){
+  if(P.state !== 'running') return;
+  const dt = Math.min(0.1, (now - P.last) / 1000); P.last = now;
+  if(!P.paused) P.pos = Math.min(P.maxPos, P.pos + P.pxPerWord * settings.wpm / 60 * dt);
+  applyPos(); updateStatus(now);
+  P.raf = requestAnimationFrame(tick);
+}
+function end(){
+  if(P.state === 'idle') return;
+  cancelAnimationFrame(P.raf); releaseWake(); showCount(0);
+  const rec = P.rec; P.paused = false;
+  setState('idle'); showPaused();
+  if(rec && rec.state !== 'inactive') rec.stop();
+}
+let R = {url:null, blob:null, name:'', type:''};
+function onRecStop(rec){
+  const type = rec.mimeType || P.mime || 'video/webm';
+  const blob = new Blob(P.chunks, {type}); P.rec = null; P.chunks = [];
+  if(!blob.size){ toast('Nothing was recorded'); return; }
+  if(R.url) URL.revokeObjectURL(R.url);
+  R = {blob, type, url: URL.createObjectURL(blob), name: `ravi-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.${type.includes('mp4') ? 'mp4' : 'webm'}`};
+  stopCamera();
+  $('#rv').src = R.url;
+  $('#rnote').textContent = /iPhone|iPad/.test(navigator.userAgent) ? 'On iPhone: tap Save or share video, then choose Save Video.' : 'Tap Save or share video to keep it.';
+  show('review');
+}
+function togglePause(){ if(P.state !== 'running') return; P.paused = !P.paused; P.last = performance.now(); showPaused(); updateStatus(performance.now()); }
+function back2(){ P.pos = Math.max(0, P.pos - 2 * P.lh); applyPos(); }
+function nudge(d){ settings.wpm = clamp(settings.wpm + d, 60, 240); save('ravi.settings', settings); $('#wpmNum').textContent = settings.wpm; toast(settings.wpm + ' words a minute'); }
+function resize(d){ settings.size = clamp(settings.size + d, 20, 48); save('ravi.settings', settings); applySize(); requestAnimationFrame(() => measure(true)); }
+
+$('#rec').onclick = () => { if(P.state === 'idle') begin(); else end(); };
+$('#pauseBtn').onclick = togglePause;
+$('#back2').onclick = back2;
+$('#slower').onclick = () => nudge(-5);
+$('#faster').onclick = () => nudge(5);
+$('#fsDown').onclick = () => resize(-2);
+$('#fsUp').onclick = () => resize(2);
+$('#pClose').onclick = () => {
+  if(P.state !== 'idle' && P.willRecord && !confirm('Stop and discard this recording?')) return;
+  if(P.rec){ const r = P.rec; r.onstop = null; try{ r.stop(); }catch(e){} P.rec = null; }
+  cancelAnimationFrame(P.raf); releaseWake(); showCount(0); P.state = 'idle'; stopCamera();
+  renderHome(); show('home');
+};
+
+let drag = null;
+box.addEventListener('pointerdown', e => { drag = {y:e.clientY, pos:P.pos, moved:false}; try{ box.setPointerCapture(e.pointerId); }catch(_){} });
+box.addEventListener('pointermove', e => {
+  if(!drag) return;
+  const dy = e.clientY - drag.y;
+  if(Math.abs(dy) > 8) drag.moved = true;
+  if(drag.moved){ P.pos = clamp(drag.pos - dy, 0, P.maxPos); applyPos(); }
+});
+box.addEventListener('pointerup', () => { if(drag && !drag.moved) togglePause(); drag = null; });
+box.addEventListener('pointercancel', () => { drag = null; });
+
+document.addEventListener('keydown', e => {
+  if(!$('#prompter').classList.contains('on')) return;
+  if(e.code === 'Space'){ e.preventDefault(); togglePause(); }
+  else if(e.code === 'ArrowUp'){ e.preventDefault(); nudge(5); }
+  else if(e.code === 'ArrowDown'){ e.preventDefault(); nudge(-5); }
+  else if(e.code === 'ArrowLeft'){ e.preventDefault(); back2(); }
+});
+window.addEventListener('resize', () => { if($('#prompter').classList.contains('on')) measure(true); });
+
+/* ---------- review ---------- */
+$('#saveVid').onclick = async () => {
+  const file = new File([R.blob], R.name, {type: R.type});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:'Ravy recording'}); return; }
+    catch(e){ if(e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = R.url; a.download = R.name;
+  document.body.append(a); a.click(); a.remove();
+};
+$('#again').onclick = () => openPrompter(current);
+$('#rDone').onclick = () => { $('#rv').removeAttribute('src'); renderHome(); show('home'); };
+
+/* ---------- start ---------- */
+applySize(); renderHome();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+window.__ravi = {P, settings};
+})();
+</script>
+</body>
+</html>
