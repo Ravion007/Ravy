@@ -90,7 +90,8 @@ h1,.brand{font-weight:800;letter-spacing:-.02em}
 #review{padding-left:16px;padding-right:16px;gap:14px}
 #review .top{padding-top:14px;font-size:20px;font-weight:700}
 #rv{flex:1;min-height:0;width:100%;border-radius:18px;background:#000;object-fit:contain}
-.rnote{font-size:13px;line-height:18px;color:var(--muted)}
+.rnote{font-size:15px;line-height:22px;color:var(--text);background:var(--card);border-radius:14px;padding:12px 14px}
+#review > .cta{height:60px;flex:none}
 .rbtns{display:flex;flex-direction:column;gap:10px;padding-bottom:16px}
 .rbtns .cta{height:56px}
 .ghost{height:52px;border:0;border-radius:16px;background:var(--card);font-weight:600;font-size:16px}
@@ -224,10 +225,10 @@ input[type=checkbox]:checked::after{left:23px}
 <!-- REVIEW -->
 <section class="screen" id="review">
   <div class="top">Your recording</div>
-  <video id="rv" controls playsinline></video>
+  <button class="cta" id="saveVid" type="button">Save video to your phone</button>
   <div class="rnote" id="rnote"></div>
+  <video id="rv" controls playsinline></video>
   <div class="rbtns">
-    <button class="cta" id="saveVid" type="button">Save or share video</button>
     <button class="ghost" id="again" type="button">Record again</button>
     <button class="ghost" id="rDone" type="button">Done</button>
   </div>
@@ -361,7 +362,7 @@ $('#sMirror').onchange = e => { settings.mirror = e.target.checked; save('ravi.s
 
 /* ---------- prompter ---------- */
 const cam = $('#cam'), st = $('#st'), scroller = $('#scroller'), box = $('#scriptbox');
-const P = {stream:null, rec:null, chunks:[], state:'idle', paused:false, pos:0, maxPos:0, lh:0, pxPerWord:0, raf:0, last:0, t0:0, wake:null, camOk:false, noCam:false, willRecord:false, mime:'', token:0};
+const P = {stream:null, rec:null, chunks:[], state:'idle', paused:false, pos:0, maxPos:0, lh:0, pxPerWord:0, raf:0, last:0, t0:0, wake:null, camOk:false, noCam:false, willRecord:false, mime:'', token:0, res:''};
 
 function applySize(){
   document.documentElement.style.setProperty('--fs', settings.size + 'px');
@@ -393,7 +394,7 @@ function setState(s){
 }
 function updateStatus(now){
   const dot = $('#status .dot'), txt = $('#statusText');
-  if(P.state === 'idle'){ dot.hidden = true; txt.textContent = P.camOk || P.noCam ? 'Ready' : 'No camera'; }
+  if(P.state === 'idle'){ dot.hidden = true; txt.textContent = P.camOk ? ('Ready' + (P.res ? ' ' + P.res : '')) : (P.noCam ? 'Ready' : 'No camera'); }
   else if(P.state === 'countdown'){ dot.hidden = true; txt.textContent = 'Get ready'; }
   else {
     const sec = Math.floor((now - P.t0) / 1000), m = Math.floor(sec/60), s = sec % 60;
@@ -415,6 +416,38 @@ async function openPrompter(s){
 function camFail(text){
   P.camOk = false; $('#camText').textContent = text; $('#camMsg').hidden = false; updateStatus(0);
 }
+// Ask for the sharpest picture in the shape of the screen. iPhone Safari reads
+// width and height in the sensor's landscape orientation, so we try both
+// orientations and keep the first stream that matches the screen shape.
+async function openStream(){
+  const portrait = window.innerHeight >= window.innerWidth;
+  const ladder = [
+    {width:{ideal:1080}, height:{ideal:1920}},
+    {width:{ideal:1920}, height:{ideal:1080}},
+    {width:{ideal:720}, height:{ideal:1280}},
+    {width:{ideal:1280}, height:{ideal:720}},
+    {}
+  ];
+  const audio = settings.record ? {echoCancellation:true, noiseSuppression:true} : false;
+  let best = null, firstErr = null;
+  for(const size of ladder){
+    let stream;
+    try{ stream = await navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:'user'}, size), audio}); }
+    catch(e){
+      if(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError' || e.name === 'NotReadableError' || e.name === 'NotFoundError')) { if(best) break; throw e; }
+      firstErr = firstErr || e; continue;
+    }
+    const t = stream.getVideoTracks()[0], set = t ? t.getSettings() : {};
+    const w = set.width || 0, h = set.height || 0;
+    const shapeOk = portrait ? h >= w : w >= h;
+    const cand = {stream, w, h, px: w * h};
+    if(shapeOk){ if(best) best.stream.getTracks().forEach(x => x.stop()); return cand; }
+    if(!best || cand.px > best.px){ if(best) best.stream.getTracks().forEach(x => x.stop()); best = cand; }
+    else stream.getTracks().forEach(x => x.stop());
+  }
+  if(best) return best;
+  throw firstErr || new Error('No camera stream');
+}
 async function startCamera(){
   stopCamera(); $('#camMsg').hidden = true; P.camOk = false;
   const token = ++P.token;
@@ -422,9 +455,10 @@ async function startCamera(){
     camFail('The camera needs a secure web address (https). Open Ravy from its https link, or use script only.'); return;
   }
   try{
-    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1080}, height:{ideal:1920}}, audio: settings.record});
+    const got = await openStream();
+    const stream = got.stream;
     if(token !== P.token){ stream.getTracks().forEach(t => t.stop()); return; }
-    P.stream = stream; cam.srcObject = stream; P.camOk = true;
+    P.stream = stream; P.res = got.w && got.h ? `${got.w}\u00d7${got.h}` : ''; cam.srcObject = stream; P.camOk = true;
     try{ await cam.play(); }catch(e){}
   }catch(e){
     const n = e && e.name;
@@ -463,7 +497,11 @@ async function begin(){
 }
 function startRecorder(){
   P.chunks = []; P.mime = pickMime();
-  try{ P.rec = new MediaRecorder(P.stream, P.mime ? {mimeType:P.mime} : undefined); }
+  try{
+    const base = P.mime ? {mimeType:P.mime} : {};
+    try{ P.rec = new MediaRecorder(P.stream, Object.assign({videoBitsPerSecond:8000000, audioBitsPerSecond:128000}, base)); }
+    catch(_){ P.rec = new MediaRecorder(P.stream, P.mime ? base : undefined); }
+  }
   catch(e){ P.rec = null; P.willRecord = false; toast('Could not start recording. Practice mode.'); return; }
   P.rec.ondataavailable = e => { if(e.data && e.data.size) P.chunks.push(e.data); };
   const rec = P.rec;
@@ -490,10 +528,10 @@ function onRecStop(rec){
   const blob = new Blob(P.chunks, {type}); P.rec = null; P.chunks = [];
   if(!blob.size){ toast('Nothing was recorded'); return; }
   if(R.url) URL.revokeObjectURL(R.url);
-  R = {blob, type, url: URL.createObjectURL(blob), name: `ravi-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.${type.includes('mp4') ? 'mp4' : 'webm'}`};
+  R = {saved:false, blob, type, url: URL.createObjectURL(blob), name: `ravi-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.${type.includes('mp4') ? 'mp4' : 'webm'}`};
   stopCamera();
   $('#rv').src = R.url;
-  $('#rnote').textContent = /iPhone|iPad/.test(navigator.userAgent) ? 'On iPhone: tap Save or share video, then choose Save Video.' : 'Tap Save or share video to keep it.';
+  $('#rnote').textContent = /iPhone|iPad/.test(navigator.userAgent) ? 'Tap the yellow button, then choose Save Video in the menu that opens. Your video is not saved until you do.' : 'Tap the yellow button to download or share your video. It is not saved until you do.';
   show('review');
 }
 function togglePause(){ if(P.state !== 'running') return; P.paused = !P.paused; P.last = performance.now(); showPaused(); updateStatus(performance.now()); }
@@ -539,14 +577,15 @@ window.addEventListener('resize', () => { if($('#prompter').classList.contains('
 $('#saveVid').onclick = async () => {
   const file = new File([R.blob], R.name, {type: R.type});
   if(navigator.canShare && navigator.canShare({files:[file]})){
-    try{ await navigator.share({files:[file], title:'Ravy recording'}); return; }
+    try{ await navigator.share({files:[file], title:'Ravy recording'}); R.saved = true; toast('Done'); return; }
     catch(e){ if(e && e.name === 'AbortError') return; }
   }
   const a = document.createElement('a'); a.href = R.url; a.download = R.name;
-  document.body.append(a); a.click(); a.remove();
+  document.body.append(a); a.click(); a.remove(); R.saved = true; toast('Downloaded. Look in your Downloads or Files app.');
 };
-$('#again').onclick = () => openPrompter(current);
-$('#rDone').onclick = () => { $('#rv').removeAttribute('src'); renderHome(); show('home'); };
+const leaveReview = () => R.saved || confirm('You have not saved this video yet. Leave without saving?');
+$('#again').onclick = () => { if(leaveReview()) openPrompter(current); };
+$('#rDone').onclick = () => { if(!leaveReview()) return; $('#rv').removeAttribute('src'); renderHome(); show('home'); };
 
 /* ---------- start ---------- */
 applySize(); renderHome();
